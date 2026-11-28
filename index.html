@@ -2729,7 +2729,7 @@
       Empresarial
     </button>
     <button class="admin-nav-tab telegram-tab-nav" data-admin-tab="telegram" onclick="trocarAbaAdmin('telegram')">
-      <i class="bi bi-whatsapp"></i>
+      <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
       Volumetria
     </button>
     <button class="admin-nav-tab hub-tab-nav" data-admin-tab="alocacao_hub" onclick="trocarAbaAdmin('alocacao_hub')">
@@ -2740,7 +2740,7 @@
       <i class="bi bi-bell"></i>
       Monitoramento da Gerência
     </button>
-    <button class="admin-nav-tab" data-admin-tab="comunicados" style="display: none" onclick="trocarAbaAdmin('comunicados')" aria-label="Comunicados em Andamento" title="Comunicados em Andamento"><i class="bi bi-broadcast"></i> <span>Comunicados</span></button>
+    <button class="admin-nav-tab" data-admin-tab="comunicados" style="display: none" onclick="trocarAbaAdmin('comunicados')" aria-label="Massivos em andamento" title="Massivos em andamento"><i class="bi bi-whatsapp" aria-hidden="true"></i> <span>Massivos</span></button>
   </div>
 
   <style>
@@ -2763,9 +2763,9 @@
     .comunicados-resumo-item.conectado i { color:#17643d; }
     .comunicados-resumo-item.indisponivel i { color:#9c4b09; }
   </style>
-  <section class="admin-tab-content card my-3" id="tabComunicados" aria-label="Comunicados em Andamento">
+  <section class="admin-tab-content card my-3" id="tabComunicados" aria-label="Massivos em andamento">
     <div class="card-body">
-      <div class="comunicados-header"><div><h2 class="h5">Comunicados em Andamento</h2><p>Acompanhamento dos grupos regionais</p></div></div>
+      <div class="comunicados-header"><div><h2 class="h5">Massivos em andamento</h2><p>Acompanhamento dos grupos regionais</p></div></div>
       <div id="comunicadosResumo" class="comunicados-resumo" role="status" aria-live="polite">Carregando…</div>
       <button type="button" id="comunicadosIniciar" class="btn btn-outline-primary mb-3" hidden>Iniciar monitoramento</button>
       <details class="mb-3"><summary class="small text-muted">Filtros e configurações</summary>
