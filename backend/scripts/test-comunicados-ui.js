@@ -12,7 +12,7 @@ const http = require('http');
     <input id="comunicadosCluster" oninput="ComunicadosUI.render()"><input id="comunicadosCidade" oninput="ComunicadosUI.render()"><input id="comunicadosReferencia" oninput="ComunicadosUI.render()"><input id="comunicadosTipo" oninput="ComunicadosUI.render()">
     <select id="comunicadosTempo"><option value="0">Todos</option></select>
     <form id="comunicadosLimites"><input id="comunicadosLimite1"><input id="comunicadosLimite2"><input id="comunicadosLimite3"></form>
-    <div id="comunicadosConteudo"></div></body></html>`));
+    <div id="comunicadosConteudo"></div><dialog id="comunicadosDetalhes"><h3 id="comunicadosDetalhesTitulo"></h3><div id="comunicadosDetalhesConteudo"></div><button id="comunicadosCopiar">Copiar</button><button id="fechar" onclick="document.getElementById('comunicadosDetalhes').close()">Fechar</button></dialog></body></html>`));
   await new Promise(resolve => server.listen(31878, '127.0.0.1', resolve));
   const browser = await chromium.launch({ executablePath: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', headless: true });
   try {
@@ -43,6 +43,9 @@ const http = require('http');
     await page.locator('#comunicadosCidade').fill('TESTE');
     await page.getByText('RAL-123/2026').waitFor();
     await page.getByText('Detalhes').click();
+    await page.locator('#comunicadosDetalhes').waitFor();
+    assert.match(await page.locator('#comunicadosDetalhesConteudo').innerText(), /MENSAGEM TESTE/);
+    await page.locator('#fechar').click();
     await page.getByText('Remover do monitoramento').click();
     try { await page.getByText('Nenhum comunicado em andamento nos grupos monitorados.').waitFor({ timeout: 5000 }); }
     catch (error) { console.error('Removido:', removed, 'Resumo:', await page.locator('#comunicadosResumo').innerText()); throw error; }

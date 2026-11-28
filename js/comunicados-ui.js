@@ -5,6 +5,20 @@
   const texto = value => String(value ?? '');
   function celula(tr, value) { const td = document.createElement('td'); td.textContent = texto(value); tr.append(td); }
   function formato(data) { return new Date(data).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }); }
+  function abrirDetalhes(incidente) {
+    const campos = incidente.campos || {}, dialogo = el('comunicadosDetalhes'), conteudo = el('comunicadosDetalhesConteudo');
+    el('comunicadosDetalhesTitulo').textContent = incidente.referencia;
+    conteudo.replaceChildren();
+    const grade = document.createElement('dl'); grade.className = 'comunicados-detalhes-grid';
+    const valores = [['Regional', (incidente.grupos || []).map(g => dados.grupos[g] || g).join(', ')], ['Cidade', campos.cidade], ['Cluster', campos.cluster], ['Ocorrência', campos.tipo], ['Impacto', campos.impacto], ['Designação', campos.designacao], ['Abertura', campos.abertura], ['Recebimento no COP', campos.recebimento], ['Acionamento técnico', campos.acionamento], ['Motivo do prejuízo', campos.motivo], ['Status', campos.status], ['Escalonamentos', campos.escalonamentos?.join(' · ')], ['Previsão', campos.previsao], ['Causa', campos.causa], ['Esert 4h', campos.esert4h], ['Esert 6h', campos.esert6h], ['Fechamento', campos.fechamento], ['Último comunicado', formato(incidente.mensagem_em)]];
+    valores.forEach(([nome, valor]) => { const bloco = document.createElement('div'), termo = document.createElement('dt'), descricao = document.createElement('dd'); termo.textContent = nome; descricao.textContent = valor || 'Não informado'; bloco.append(termo, descricao); grade.append(bloco); });
+    conteudo.append(grade);
+    const titulo = document.createElement('h4'); titulo.className = 'h6 border-top pt-3'; titulo.textContent = 'Última mensagem';
+    const mensagem = document.createElement('pre'); mensagem.className = 'comunicados-mensagem'; mensagem.textContent = campos.mensagem || 'Mensagem não disponível.';
+    conteudo.append(titulo, mensagem);
+    el('comunicadosCopiar').onclick = async () => { try { await navigator.clipboard.writeText(campos.mensagem || ''); } catch { alert('Não foi possível copiar a mensagem.'); } };
+    dialogo.showModal();
+  }
   async function atualizar() {
     try {
       const resposta = await fetch('/api/comunicados', { credentials: 'same-origin', cache: 'no-store' });
@@ -23,14 +37,15 @@
     const conectado = dados.whatsapp?.conectado ? 'conectado' : 'indisponível';
     const atrasados = lista.filter(i => (Date.now() - Date.parse(i.mensagem_em)) / 60000 > limites[0]).length;
     const contagens = Object.entries(dados.grupos || {}).map(([id, nome]) => `${nome}: ${lista.filter(item => (item.grupos || []).includes(id)).length}`).join(' · ');
-    el('comunicadosResumo').textContent = `${lista.length} em andamento · ${atrasados} sem atualização recente · WhatsApp ${conectado} · Última mensagem: ${dados.config?.ultima_mensagem_em ? formato(dados.config.ultima_mensagem_em) : 'nenhuma'} · ${contagens}`;
+    el('comunicadosResumo').textContent = `${lista.length} em andamento · ${atrasados} sem atualização recente · WhatsApp ${conectado} · Última mensagem: ${dados.config?.ultima_mensagem_em ? formato(dados.config.ultima_mensagem_em) : 'nenhuma'}`;
+    if (el('comunicadosRegionais')) el('comunicadosRegionais').textContent = contagens;
     const iniciar = el('comunicadosIniciar');
     iniciar.hidden = Boolean(dados.config?.iniciado_em);
     if (!dados.config?.iniciado_em) el('comunicadosResumo').textContent = 'Monitoramento ainda não iniciado. Nenhuma mensagem antiga será importada. WhatsApp: ' + conectado;
     const destino = el('comunicadosConteudo'); destino.replaceChildren();
     if (!lista.length) { destino.textContent = 'Nenhum comunicado em andamento nos grupos monitorados.'; return; }
-    const tabela = document.createElement('table'); tabela.className = 'table table-sm table-striped';
-    const head = tabela.createTHead().insertRow(); ['Regional','Cidade','REC/RAL','Impacto','Abertura','Status','Previsão','Último comunicado','Sem atualização','Ações'].forEach(x => { const th = document.createElement('th'); th.textContent = x; head.append(th); });
+    const tabela = document.createElement('table'); tabela.className = 'table table-sm align-middle';
+    const head = tabela.createTHead().insertRow(); ['Incidente / situação','Localidade','Impacto','Última mensagem · Brasília','Sem atualização','Ações'].forEach(x => { const th = document.createElement('th'); th.textContent = x; head.append(th); });
     const corpo = tabela.createTBody();
     const regional = el('comunicadosRegional').value, tempo = Number(el('comunicadosTempo').value);
     const contem = (valor, filtro) => texto(valor).toLocaleLowerCase('pt-BR').includes(texto(el(filtro)?.value).trim().toLocaleLowerCase('pt-BR'));
@@ -39,18 +54,17 @@
     filtrados.forEach(i => {
       const c = i.campos || {}, minutos = Math.max(0, Math.floor((Date.now() - Date.parse(i.mensagem_em)) / 60000));
       const tr = corpo.insertRow();
-      celula(tr, (i.grupos || []).map(g => dados.grupos[g] || g).join(', '));
-      [c.cidade, i.referencia, c.impacto, c.abertura, c.status, c.previsao, formato(i.mensagem_em), `${Math.floor(minutos / 60)}h ${minutos % 60}min`].forEach(v => celula(tr, v));
-      tr.className = minutos > limites[2] ? 'table-danger' : minutos > limites[1] ? 'comunicados-alerta-laranja' : minutos > limites[0] ? 'table-warning' : 'table-success';
-      tr.title = minutos > limites[2] ? 'Vermelho: atualização atrasada' : minutos > limites[1] ? 'Laranja: atualização atrasada' : minutos > limites[0] ? 'Amarelo: atenção' : 'Verde: atualizado';
-      const acoes = tr.insertCell(), detalhes = document.createElement('details'), titulo = document.createElement('summary'); titulo.textContent = 'Detalhes'; detalhes.append(titulo);
-      const pre = document.createElement('pre'); pre.style.whiteSpace = 'pre-wrap'; pre.textContent = Object.entries(c).map(([k,v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`).join('\n'); detalhes.append(pre);
-      const copiar = document.createElement('button'); copiar.type = 'button'; copiar.className = 'btn btn-sm btn-outline-secondary'; copiar.textContent = 'Copiar mensagem'; copiar.onclick = () => navigator.clipboard.writeText(c.mensagem || ''); detalhes.append(copiar);
+      celula(tr, `${i.referencia} — ${c.status || 'Em acompanhamento'}`);
+      celula(tr, [c.cidade, (i.grupos || []).map(g => dados.grupos[g] || g).join(', ')].filter(Boolean).join(' · ') || 'Não informada');
+      [c.impacto || 'Não informado', formato(i.mensagem_em), `${Math.floor(minutos / 60)}h ${minutos % 60}min`].forEach(v => celula(tr, v));
+      const indicador = tr.cells[4];
+      indicador.className = minutos > limites[2] ? 'text-danger fw-bold' : minutos > limites[1] ? 'text-danger' : minutos > limites[0] ? 'text-warning' : 'text-success';
+      const acoes = tr.insertCell(), detalhes = document.createElement('button'); detalhes.type = 'button'; detalhes.className = 'btn btn-sm btn-outline-secondary me-1'; detalhes.textContent = 'Detalhes'; detalhes.onclick = () => abrirDetalhes(i);
       const remover = document.createElement('button'); remover.type = 'button'; remover.className = 'btn btn-sm btn-outline-danger'; remover.textContent = 'Remover do monitoramento'; remover.onclick = async () => {
         if (!confirm(`Remover ${i.referencia} — ${c.cidade || 'cidade não informada'} do monitoramento?`)) return;
         const resposta = await fetch('/api/comunicados/remover', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ referencia: i.referencia }) });
         if (!resposta.ok) { alert('Não foi possível remover o comunicado.'); return; } await atualizar();
-      }; detalhes.append(remover); acoes.append(detalhes);
+      }; acoes.append(detalhes, remover);
     });
     const wrapper = document.createElement('div'); wrapper.className = 'table-responsive'; wrapper.append(tabela); destino.append(wrapper);
   }

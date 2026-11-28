@@ -2743,13 +2743,23 @@
     <button class="admin-nav-tab" data-admin-tab="comunicados" style="display: none" onclick="trocarAbaAdmin('comunicados')"><i class="bi bi-broadcast"></i> Comunicados em Andamento</button>
   </div>
 
-  <style>.comunicados-alerta-laranja { --bs-table-bg: #ffe3ba; --bs-table-color: #502b00; }</style>
+  <style>
+    .comunicados-alerta-laranja { --bs-table-bg: #ffe3ba; --bs-table-color: #502b00; }
+    .comunicados-dialog { width: min(42rem, calc(100% - 2rem)); max-height: 85vh; border: 0; border-radius: .5rem; padding: 1.5rem; box-shadow: 0 1rem 3rem #0003; }
+    .comunicados-dialog::backdrop { background: #0009; }
+    .comunicados-detalhes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem 1rem; margin: 1rem 0; }
+    .comunicados-detalhes-grid dt { font-size: .75rem; color: #637489; font-weight: 400; }
+    .comunicados-detalhes-grid dd { font-size: .875rem; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+    .comunicados-mensagem { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18rem; overflow: auto; font: inherit; font-size: .85rem; }
+  </style>
   <section class="admin-tab-content card my-3" id="tabComunicados" aria-label="Comunicados em Andamento">
     <div class="card-body">
       <h2 class="h5">Comunicados em Andamento</h2>
       <p id="comunicadosResumo" role="status">Carregando…</p>
       <button type="button" id="comunicadosIniciar" class="btn btn-outline-primary mb-3" hidden>Iniciar monitoramento</button>
-      <label for="comunicadosBusca" class="form-label">Filtrar por regional, cluster, cidade, referência ou ocorrência</label>
+      <details class="mb-3"><summary class="small text-muted">Filtros e configurações</summary>
+      <p id="comunicadosRegionais" class="small text-muted mt-3"></p>
+      <label for="comunicadosBusca" class="form-label mt-3">Filtrar por regional, cluster, cidade, referência ou ocorrência</label>
       <input id="comunicadosBusca" class="form-control mb-3" type="search" oninput="window.ComunicadosUI?.render()">
       <div class="row g-2 mb-3">
         <div class="col-md-4"><label class="form-label" for="comunicadosRegional">Regional</label><select id="comunicadosRegional" class="form-select" onchange="window.ComunicadosUI?.render()"><option value="">Todas</option></select></div>
@@ -2766,7 +2776,14 @@
         <div class="col-auto"><label for="comunicadosLimite3" class="visually-hidden">Terceiro limite</label><input id="comunicadosLimite3" class="form-control" type="number" min="1" max="10080" required></div>
         <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Salvar limites</button></div>
       </form>
+      </details>
+      <p class="small text-muted border-top pt-3">Monitoramento por mensagens recentes. Confira os detalhes para visualizar o último comunicado completo.</p>
       <div id="comunicadosConteudo" aria-live="polite"></div>
+      <dialog id="comunicadosDetalhes" class="comunicados-dialog" aria-labelledby="comunicadosDetalhesTitulo">
+        <div class="d-flex justify-content-between align-items-start gap-3"><div><small class="text-danger fw-bold">DETALHES DO COMUNICADO</small><h3 id="comunicadosDetalhesTitulo" class="h5"></h3></div><button type="button" class="btn-close" aria-label="Fechar detalhes" onclick="document.getElementById('comunicadosDetalhes').close()"></button></div>
+        <div id="comunicadosDetalhesConteudo"></div>
+        <div class="d-flex gap-2 mt-3"><button type="button" id="comunicadosCopiar" class="btn btn-outline-secondary btn-sm">Copiar comunicado</button><button type="button" class="btn btn-outline-secondary btn-sm" onclick="document.getElementById('comunicadosDetalhes').close()">Fechar</button></div>
+      </dialog>
     </div>
   </section>
 
