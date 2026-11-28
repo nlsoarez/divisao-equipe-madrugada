@@ -2740,7 +2740,35 @@
       <i class="bi bi-bell"></i>
       Monitoramento da Gerência
     </button>
+    <button class="admin-nav-tab" data-admin-tab="comunicados" style="display: none" onclick="trocarAbaAdmin('comunicados')"><i class="bi bi-broadcast"></i> Comunicados em Andamento</button>
   </div>
+
+  <style>.comunicados-alerta-laranja { --bs-table-bg: #ffe3ba; --bs-table-color: #502b00; }</style>
+  <section class="admin-tab-content card my-3" id="tabComunicados" aria-label="Comunicados em Andamento">
+    <div class="card-body">
+      <h2 class="h5">Comunicados em Andamento</h2>
+      <p id="comunicadosResumo" role="status">Carregando…</p>
+      <button type="button" id="comunicadosIniciar" class="btn btn-outline-primary mb-3" hidden>Iniciar monitoramento</button>
+      <label for="comunicadosBusca" class="form-label">Filtrar por regional, cluster, cidade, referência ou ocorrência</label>
+      <input id="comunicadosBusca" class="form-control mb-3" type="search" oninput="window.ComunicadosUI?.render()">
+      <div class="row g-2 mb-3">
+        <div class="col-md-4"><label class="form-label" for="comunicadosRegional">Regional</label><select id="comunicadosRegional" class="form-select" onchange="window.ComunicadosUI?.render()"><option value="">Todas</option></select></div>
+        <div class="col-md-4"><label class="form-label" for="comunicadosTempo">Tempo sem atualização</label><select id="comunicadosTempo" class="form-select" onchange="window.ComunicadosUI?.render()"><option value="0">Todos</option><option value="30">Mais de 30 minutos</option><option value="60">Mais de 60 minutos</option><option value="120">Mais de 120 minutos</option></select></div>
+        <div class="col-md-4"><label class="form-label" for="comunicadosCluster">Cluster</label><input id="comunicadosCluster" class="form-control" type="search" oninput="window.ComunicadosUI?.render()"></div>
+        <div class="col-md-4"><label class="form-label" for="comunicadosCidade">Cidade</label><input id="comunicadosCidade" class="form-control" type="search" oninput="window.ComunicadosUI?.render()"></div>
+        <div class="col-md-4"><label class="form-label" for="comunicadosReferencia">Referência REC/RAL</label><input id="comunicadosReferencia" class="form-control" type="search" oninput="window.ComunicadosUI?.render()"></div>
+        <div class="col-md-4"><label class="form-label" for="comunicadosTipo">Tipo de ocorrência</label><input id="comunicadosTipo" class="form-control" type="search" oninput="window.ComunicadosUI?.render()"></div>
+      </div>
+      <form id="comunicadosLimites" class="row g-2 mb-3">
+        <div class="col-12"><span class="form-label">Limites de alerta (minutos, em ordem crescente)</span></div>
+        <div class="col-auto"><label for="comunicadosLimite1" class="visually-hidden">Primeiro limite</label><input id="comunicadosLimite1" class="form-control" type="number" min="1" max="10080" required></div>
+        <div class="col-auto"><label for="comunicadosLimite2" class="visually-hidden">Segundo limite</label><input id="comunicadosLimite2" class="form-control" type="number" min="1" max="10080" required></div>
+        <div class="col-auto"><label for="comunicadosLimite3" class="visually-hidden">Terceiro limite</label><input id="comunicadosLimite3" class="form-control" type="number" min="1" max="10080" required></div>
+        <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Salvar limites</button></div>
+      </form>
+      <div id="comunicadosConteudo" aria-live="polite"></div>
+    </div>
+  </section>
 
   <!-- Sub-navegação interna do Empresarial (Rio/ES e Leste) -->
   <div class="empresarial-subnav" id="empresarialSubnav" style="display: none; background: white; border-radius: 10px; margin-bottom: 1rem; padding: 0.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.08); border: 1px solid var(--border-color); gap: 0.5rem;">
@@ -3727,6 +3755,7 @@
 <script src="js/gerencia-monitor.js"></script>
 <script src="js/folga-cancelada.js"></script>
 <script src="js/colaborador-extra.js"></script>
+<script src="js/comunicados-ui.js"></script>
 <script>
 // ============================================
 // VARIÁVEIS GLOBAIS E ALIASES
@@ -7249,6 +7278,8 @@ function iniciarComoAdmin() {
 
   const gerenciaTabNav = document.querySelector('.admin-nav-tab[data-admin-tab="gerencia"]');
   if (gerenciaTabNav) gerenciaTabNav.style.display = '';
+  const comunicadosTabNav = document.querySelector('[data-admin-tab="comunicados"]');
+  if (comunicadosTabNav) comunicadosTabNav.style.display = '';
 
   // Mostrar painel de gerenciamento baseado no calendário ativo
   const calendarioPanelResidencial = document.getElementById('calendarioPanelResidencial');
@@ -10202,6 +10233,8 @@ function trocarSubAbaEmpresarial(sub) {
 }
 
 function trocarAbaAdmin(abaId) {
+  if (abaId === 'comunicados' && !isAdmin) return;
+  if (abaId !== 'comunicados') window.ComunicadosUI?.parar();
   // Remover active de todas as tabs e conteúdos
   document.querySelectorAll('.admin-nav-tab').forEach(tab => tab.classList.remove('active'));
   document.querySelectorAll('.admin-tab-content').forEach(content => content.classList.remove('active'));
@@ -10415,6 +10448,10 @@ function trocarAbaAdmin(abaId) {
 
     // Iniciar auto-refresh para HUB (carrega dados automaticamente)
     iniciarAutoRefreshHub();
+  } else if (abaId === 'comunicados') {
+    document.getElementById('tabComunicados')?.classList.add('active');
+    [calendarSection, calendarSectionRioEs, calendarSectionLeste, calendarioPanelResidencial, calendarioPanelRioEs, calendarioPanelLeste, telegramPanel, escalonamentoSection].forEach(el => { if (el) el.style.display = 'none'; });
+    window.ComunicadosUI?.iniciar();
   } else if (abaId === 'gerencia') {
     if (!isAdmin) return;
     const tabGerencia = document.getElementById('tabGerencia');

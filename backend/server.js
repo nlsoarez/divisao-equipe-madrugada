@@ -18,6 +18,9 @@ const storage = require('./storage');
 const storageHub = require('./storageHub');
 const whatsapp = require('./whatsapp');
 const gerencia = require('./gerencia-monitor');
+const { criarServico: criarServicoComunicados } = require('./comunicados-servico');
+const { GRUPOS: GRUPOS_COMUNICADOS } = require('./comunicados-webhook');
+const comunicados = criarServicoComunicados(supabase);
 const { buscarMatrizOfensores } = require('../js/matriz-api');
 
 const app = express();
@@ -170,6 +173,58 @@ app.use('/api', (req, res, next) => {
 });
 
 // Monitor da gerencia: restrito ao /admin, sem impacto nas permissoes legadas.
+app.get('/api/comunicados', async (req, res) => {
+  if (!hasValidAdminSession(req)) return res.status(401).json({ sucesso: false, erro: 'Acesso administrativo necessario' });
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const config = await comunicados.config();
+    const incidentes = await supabase.selectAll('comunicados_ativos', { select: 'referencia,mensagem_em,campos,grupos', ativo: 'eq.true', order: 'mensagem_em.asc' });
+    res.json({ sucesso: true, config, incidentes, grupos: GRUPOS_COMUNICADOS, whatsapp: whatsapp.obterStatus() });
+  } catch (error) {
+    console.error('[Comunicados] Erro ao consultar:', error.message);
+    res.status(503).json({ sucesso: false, erro: 'Monitoramento temporariamente indisponível.' });
+  }
+});
+
+app.post('/api/comunicados/remover', async (req, res) => {
+  if (!hasValidAdminSession(req)) return res.status(401).json({ sucesso: false, erro: 'Acesso administrativo necessario' });
+  const referencia = req.body?.referencia;
+  if (typeof referencia !== 'string' || !/^(RAL|REC)-\d+\/\d{4}$/.test(referencia)) return res.status(400).json({ sucesso: false, erro: 'Referência inválida.' });
+  try {
+    const removido = await supabase.rpc('comunicados_remover', { p_referencia: referencia });
+    res.json({ sucesso: true, removido });
+  } catch (error) {
+    console.error('[Comunicados] Erro ao remover:', error.message);
+    res.status(503).json({ sucesso: false, erro: 'Não foi possível remover o comunicado.' });
+  }
+});
+
+app.post('/api/comunicados/iniciar', async (req, res) => {
+  if (!hasValidAdminSession(req)) return res.status(401).json({ sucesso: false, erro: 'Acesso administrativo necessario' });
+  try {
+    const iniciadoEm = await supabase.rpc('comunicados_iniciar');
+    res.json({ sucesso: true, iniciadoEm });
+  } catch (error) {
+    console.error('[Comunicados] Erro ao iniciar:', error.message);
+    res.status(503).json({ sucesso: false, erro: 'Não foi possível iniciar o monitoramento.' });
+  }
+});
+
+app.put('/api/comunicados/limites', async (req, res) => {
+  if (!hasValidAdminSession(req)) return res.status(401).json({ sucesso: false, erro: 'Acesso administrativo necessario' });
+  const limites = req.body?.limites;
+  if (!Array.isArray(limites) || limites.length !== 3 || !limites.every(n => Number.isInteger(n) && n > 0 && n <= 10080) || limites[0] >= limites[1] || limites[1] >= limites[2]) {
+    return res.status(400).json({ sucesso: false, erro: 'Informe três limites crescentes em minutos.' });
+  }
+  try {
+    await supabase.request('comunicados_config', { method: 'PATCH', query: { singleton: 'eq.true' }, body: { limites } });
+    res.json({ sucesso: true });
+  } catch (error) {
+    console.error('[Comunicados] Erro ao configurar limites:', error.message);
+    res.status(503).json({ sucesso: false, erro: 'Não foi possível salvar os limites.' });
+  }
+});
+
 // Senha EXCLUSIVA e adicional: a senha geral nunca habilita/desabilita este monitor.
 app.get('/api/gerencia/estado', (req, res) => {
   if (!hasValidAdminSession(req)) return res.status(401).json({ erro: 'Acesso administrativo necessario' });
@@ -679,12 +734,33 @@ app.post('/api/whatsapp/webhook', async (req, res) => {
       return res.json({ sucesso: true, ignorado: true });
     }
 
+    let erroComunicados = false;
+    const grupoComunicado = req.body?.data?.key?.remoteJid;
+    if (Object.hasOwn(GRUPOS_COMUNICADOS, grupoComunicado)) {
+      const esperado = String(process.env.GERENCIA_WEBHOOK_TOKEN || '');
+      const recebido = String(req.headers['x-gerencia-webhook-token'] || '');
+      const a = Buffer.from(esperado), b = Buffer.from(recebido);
+      if (a.length >= 32 && a.length === b.length && crypto.timingSafeEqual(a, b)) {
+        try { await comunicados.receber(req.body); }
+        catch (error) { erroComunicados = true; console.error('[Comunicados] Erro ao processar evento:', error.message); }
+      } else {
+        console.warn('[Comunicados] Evento sem autenticação válida ignorado pelo monitor.');
+      }
+      // Estes grupos não são usados pelas integrações legadas em produção.
+      // Evita que os comunicados sejam armazenados em outro histórico ou logados.
+      if (erroComunicados) return res.status(503).json({ sucesso: false, erro: 'Persistência temporariamente indisponível' });
+      return res.json({ sucesso: true });
+    }
+
     // Intercepta apenas o grupo autorizado; nao registra seu texto nos logs legados.
     if (gerencia.receiveWebhook(req.body, req.headers['x-gerencia-webhook-token'])) {
+      if (erroComunicados) return res.status(503).json({ sucesso: false, erro: 'Persistência temporariamente indisponível' });
       return res.json({ sucesso: true, processado: true, tipo: 'GERENCIA' });
     }
 
     const resultado = await whatsapp.processarWebhook(req.body);
+
+    if (erroComunicados) return res.status(503).json({ sucesso: false, erro: 'Persistência temporariamente indisponível' });
 
     res.json({
       sucesso: true,
