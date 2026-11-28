@@ -57,7 +57,7 @@
     const destino = el('comunicadosConteudo'); destino.replaceChildren();
     if (!lista.length) { destino.textContent = 'Nenhum comunicado em andamento nos grupos monitorados.'; return; }
     const tabela = document.createElement('table'); tabela.className = 'table table-sm align-middle';
-    const head = tabela.createTHead().insertRow(); ['Incidente / situação','Localidade','Impacto','Última mensagem · Brasília','Sem atualização','Ações'].forEach(x => { const th = document.createElement('th'); th.textContent = x; head.append(th); });
+    const head = tabela.createTHead().insertRow(); ['Incidente','Localidade','Impacto','Última mensagem · Brasília','Sem atualização','Ações'].forEach(x => { const th = document.createElement('th'); th.textContent = x; head.append(th); });
     const corpo = tabela.createTBody();
     const regional = el('comunicadosRegional').value, tempo = Number(el('comunicadosTempo').value);
     const contem = (valor, filtro) => texto(valor).toLocaleLowerCase('pt-BR').includes(texto(el(filtro)?.value).trim().toLocaleLowerCase('pt-BR'));
@@ -66,13 +66,14 @@
     filtrados.forEach(i => {
       const c = i.campos || {}, minutos = Math.max(0, Math.floor((Date.now() - Date.parse(i.mensagem_em)) / 60000));
       const tr = corpo.insertRow();
-      celula(tr, `${i.referencia} — ${c.status || 'Em acompanhamento'}`);
+      celula(tr, i.referencia);
+      tr.cells[0].className = 'fw-semibold text-nowrap';
       celula(tr, [c.cidade, (i.grupos || []).map(g => dados.grupos[g] || g).join(', ')].filter(Boolean).join(' · ') || 'Não informada');
       [c.impacto || 'Não informado', formato(i.mensagem_em), `${Math.floor(minutos / 60)}h ${minutos % 60}min`].forEach(v => celula(tr, v));
       const indicador = tr.cells[4];
       indicador.className = minutos > limites[2] ? 'text-danger fw-bold' : minutos > limites[1] ? 'text-danger' : minutos > limites[0] ? 'text-warning' : 'text-success';
-      const acoes = tr.insertCell(), detalhes = document.createElement('button'); detalhes.type = 'button'; detalhes.className = 'btn btn-sm btn-outline-secondary me-1'; detalhes.textContent = 'Detalhes'; detalhes.onclick = () => abrirDetalhes(i);
-      const remover = document.createElement('button'); remover.type = 'button'; remover.className = 'btn btn-sm btn-outline-danger'; remover.textContent = 'Remover do monitoramento'; remover.onclick = async () => {
+      const acoes = tr.insertCell(), detalhes = document.createElement('button'); acoes.className = 'text-nowrap'; detalhes.type = 'button'; detalhes.className = 'btn btn-sm btn-outline-secondary me-1'; detalhes.textContent = 'Detalhes'; detalhes.setAttribute('aria-label', `Ver detalhes de ${i.referencia}`); detalhes.onclick = () => abrirDetalhes(i);
+      const remover = document.createElement('button'); remover.type = 'button'; remover.className = 'btn btn-sm btn-outline-danger'; remover.textContent = 'Remover'; remover.setAttribute('aria-label', `Remover ${i.referencia} do monitoramento`); remover.onclick = async () => {
         if (!confirm(`Remover ${i.referencia} — ${c.cidade || 'cidade não informada'} do monitoramento?`)) return;
         const resposta = await fetch('/api/comunicados/remover', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ referencia: i.referencia }) });
         if (!resposta.ok) { alert('Não foi possível remover o comunicado.'); return; } await atualizar();

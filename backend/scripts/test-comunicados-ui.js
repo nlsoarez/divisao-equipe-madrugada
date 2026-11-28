@@ -27,13 +27,14 @@ const http = require('http');
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
         config: { iniciado_em: '2026-11-28T00:00:00Z', limites: [30, 60, 120] },
         whatsapp: { conectado: true }, grupos: { g1: 'Rio/ES', g2: 'Leste' },
-        incidentes: removed ? [] : [{ referencia: 'RAL-123/2026', mensagem_em: new Date(Date.now() - 7200000).toISOString(), grupos: ['g1'], campos: { cidade: 'TESTE', mensagem: 'MENSAGEM TESTE' } }]
+        incidentes: removed ? [] : [{ referencia: 'RAL-123/2026', mensagem_em: new Date(Date.now() - 7200000).toISOString(), grupos: ['g1'], campos: { cidade: 'TESTE', status: 'DESCRIÇÃO LONGA DE TESTE', mensagem: 'MENSAGEM TESTE' } }]
       }) });
     });
     await page.goto('http://127.0.0.1:31878');
     await page.addScriptTag({ path: path.join(__dirname, '../../js/comunicados-ui.js') });
     await page.evaluate(() => window.ComunicadosUI.iniciar());
     await page.getByText('RAL-123/2026').waitFor();
+    assert.doesNotMatch(await page.locator('#comunicadosConteudo').innerText(), /DESCRIÇÃO LONGA DE TESTE/);
     assert.match(await page.locator('#comunicadosResumo').innerText(), /1 em andamento/);
     await page.locator('#comunicadosRegional').selectOption('g2');
     assert.equal(await page.getByText('RAL-123/2026').count(), 0);
@@ -45,8 +46,9 @@ const http = require('http');
     await page.getByText('Detalhes').click();
     await page.locator('#comunicadosDetalhes').waitFor();
     assert.match(await page.locator('#comunicadosDetalhesConteudo').innerText(), /MENSAGEM TESTE/);
+    assert.match(await page.locator('#comunicadosDetalhesConteudo').innerText(), /DESCRIÇÃO LONGA DE TESTE/);
     await page.locator('#fechar').click();
-    await page.getByText('Remover do monitoramento').click();
+    await page.getByRole('button', { name: 'Remover RAL-123/2026 do monitoramento' }).click();
     try { await page.getByText('Nenhum comunicado em andamento nos grupos monitorados.').waitFor({ timeout: 5000 }); }
     catch (error) { console.error('Removido:', removed, 'Resumo:', await page.locator('#comunicadosResumo').innerText()); throw error; }
     console.log('PASS: renderização, filtros regionais e remoção com atualização automática');
