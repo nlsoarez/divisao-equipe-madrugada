@@ -15,6 +15,7 @@ let activatedAt = 0;
 let expiresAt = 0;
 let messages = [];
 let identifiers = new Set();
+let autoDisabledUntil = 0;
 
 function validPasswordHash() {
   return ['$2a$', '$2b$', '$2y$'].some(prefix => PASSWORD_HASH.startsWith(prefix)) && PASSWORD_HASH.length === 60;
@@ -66,6 +67,14 @@ function nextCutoff(when = Date.now()) {
   });
 }
 
+function isWeekendAutomaticWindow(when = Date.now()) {
+  const p = parts(when);
+  if (p.hour >= 7 && p.hour < 22) return false;
+  // O turno pertence ao dia em que começa: sábado ou domingo às 22h.
+  const day = new Date(Date.UTC(p.year, p.month - 1, p.day - (p.hour < 7 ? 1 : 0))).getUTCDay();
+  return day === 6 || day === 0;
+}
+
 function deactivate() {
   active = false;
   activatedAt = 0;
@@ -76,17 +85,29 @@ function deactivate() {
 
 function validateState() {
   if (active && (!configured() || Date.now() >= expiresAt)) deactivate();
+  if (!active && configured() && isWeekendAutomaticWindow() && Date.now() >= autoDisabledUntil) {
+    active = true;
+    activatedAt = Date.now();
+    expiresAt = nextCutoff(activatedAt);
+    messages = [];
+    identifiers = new Set();
+  }
 }
 
 function setEnabled(enabled) {
   validateState();
-  if (!enabled) { deactivate(); return state(); }
+  if (!enabled) {
+    if (isWeekendAutomaticWindow()) autoDisabledUntil = nextCutoff();
+    deactivate();
+    return state();
+  }
   if (!configured()) {
     const error = new Error('Grupo, senha exclusiva e token do webhook precisam ser configurados no servidor');
     error.status = 503;
     throw error;
   }
   if (!active) {
+    autoDisabledUntil = 0;
     active = true;
     activatedAt = Date.now();
     expiresAt = nextCutoff(activatedAt);
@@ -95,6 +116,11 @@ function setEnabled(enabled) {
   }
   return state();
 }
+
+// Não depende de uma pessoa abrir o portal; também expira o conteúdo às 07h.
+const scheduler = setInterval(validateState, 1000);
+scheduler.unref();
+validateState();
 
 function state({ includeMessages = false } = {}) {
   validateState();
