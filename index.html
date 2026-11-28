@@ -3726,6 +3726,7 @@
 <script src="js/lideranca.js?v=2"></script>
 <script src="js/gerencia-monitor.js"></script>
 <script src="js/folga-cancelada.js"></script>
+<script src="js/colaborador-extra.js"></script>
 <script>
 // ============================================
 // VARIÁVEIS GLOBAIS E ALIASES
@@ -4737,6 +4738,7 @@ function mostrarDetalhesDiaEmpresarial(subEscala, dia) {
           ${trocasDia.length > 0 ? '<span class="badge ms-2" style="background: linear-gradient(135deg, #d32f2f 0%, #b71c1c 100%); color: white;">COM TROCAS</span>' : ''}
           ${isAdmin ? `
             <div class="ms-auto d-flex gap-1">
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="adicionarColaboradorExtra('${subEscala}', ${dia})" title="Adicionar colaborador extra" aria-label="Adicionar colaborador extra"><i class="bi bi-person-plus"></i></button>
               <button class="btn btn-sm btn-outline-danger" onclick="marcarAusenciaNaoEsperadaEmpresarial('${subEscala}', ${dia})" title="Marcar ausência não esperada"><i class="bi bi-person-dash"></i></button>
               <button class="btn btn-sm btn-outline-primary" onclick="editarDivisaoAreasEmpresarial('${subEscala}', ${dia})" title="Editar divisão de áreas"><i class="bi bi-pencil"></i></button>
             </div>
@@ -5276,6 +5278,35 @@ function removerAusenciaNaoEsperadaEmpresarial(subEscala, dia, nomeFuncionario) 
     console.error('Erro ao salvar:', error);
     showToast('❌ Erro ao salvar alterações', 'danger');
   });
+}
+
+async function adicionarColaboradorExtra(escala, dia) {
+  if (!isAdmin || !window.ColaboradorExtra) return;
+  const empresarial = escala !== 'residencial';
+  const container = empresarial ? calendarios.calendario2?.[escala] : calendarios.calendario1;
+  const dias = empresarial ? container?.dadosOriginais : dadosOriginais;
+  if (!dias?.[dia] || !container) return;
+  const nome = prompt('Nome do colaborador extra (somente neste dia):');
+  if (nome === null) return;
+  const backup = JSON.parse(JSON.stringify(dias[dia]));
+  const resultado = window.ColaboradorExtra.adicionar(dias[dia], nome);
+  if (!resultado.ok) { showToast(`⚠️ ${resultado.erro}`, 'warning'); return; }
+  dias[dia].divisao = calcularDivisaoPorNumero(dias[dia].numPessoas, dias[dia].trabalhando, escala);
+  dias[dia].divisaoManual = false;
+  try {
+    const publicado = await salvarConfiguracaoCalendarios();
+    if (!publicado?.sucesso || !publicado?.salvouRemoto) throw new Error('Não foi possível publicar na nuvem.');
+    if (empresarial) { aplicarTrocasEmpresarial(escala); carregarCalendarioEmpresarialGrid(escala); }
+    else { aplicarTrocasAosDados(); atualizarCalendario(); }
+    showToast(`✅ ${resultado.nome} incluído neste dia.`, 'success');
+  } catch (erro) {
+    dias[dia] = backup;
+    if (empresarial) aplicarTrocasEmpresarial(escala); else aplicarTrocasAosDados();
+    showToast(`❌ ${erro.message}`, 'danger');
+  }
+  const modal = bootstrap.Modal.getInstance(document.getElementById('dayModal'));
+  if (modal) modal.hide();
+  setTimeout(() => empresarial ? mostrarDetalhesDiaEmpresarial(escala, dia) : mostrarDetalhesDia(dia), 300);
 }
 
 async function cancelarFolgaEmpresarial(subEscala, dia, nomeCodificado) {
@@ -8937,6 +8968,7 @@ function mostrarDetalhesDia(dia) {
           ${isAdmin ? `
             <div class="ms-auto d-flex gap-1">
               <button class="btn btn-sm btn-outline-danger" onclick="marcarAusenciaNaoEsperada(${dia})" title="Marcar ausência não esperada"><i class="bi bi-person-dash"></i></button>
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="adicionarColaboradorExtra('residencial', ${dia})" title="Adicionar colaborador extra" aria-label="Adicionar colaborador extra"><i class="bi bi-person-plus"></i></button>
               <button class="btn btn-sm btn-outline-primary" onclick="editarDivisaoAreas(${dia})" title="Editar divisão de áreas"><i class="bi bi-pencil"></i></button>
             </div>
           ` : ''}
