@@ -37,7 +37,19 @@
     const conectado = dados.whatsapp?.conectado ? 'conectado' : 'indisponível';
     const atrasados = lista.filter(i => (Date.now() - Date.parse(i.mensagem_em)) / 60000 > limites[0]).length;
     const contagens = Object.entries(dados.grupos || {}).map(([id, nome]) => `${nome}: ${lista.filter(item => (item.grupos || []).includes(id)).length}`).join(' · ');
-    el('comunicadosResumo').textContent = `${lista.length} em andamento · ${atrasados} sem atualização recente · WhatsApp ${conectado} · Última mensagem: ${dados.config?.ultima_mensagem_em ? formato(dados.config.ultima_mensagem_em) : 'nenhuma'}`;
+    const resumo = el('comunicadosResumo'); resumo.replaceChildren();
+    const indicador = (icone, rotulo, valor, classe = '') => {
+      const item = document.createElement('span'); item.className = `comunicados-resumo-item ${classe}`;
+      const simbolo = document.createElement('i'); simbolo.className = `bi ${icone}`; simbolo.setAttribute('aria-hidden', 'true');
+      const textoItem = document.createElement('span');
+      if (valor !== null) { const destaque = document.createElement('strong'); destaque.textContent = String(valor); textoItem.append(destaque, document.createTextNode(` ${rotulo}`)); }
+      else textoItem.textContent = rotulo;
+      item.append(simbolo, textoItem); resumo.append(item);
+    };
+    indicador('bi-activity', 'em andamento', lista.length);
+    indicador('bi-clock-history', 'sem atualização recente', atrasados);
+    indicador('bi-whatsapp', `WhatsApp ${conectado}`, null, dados.whatsapp?.conectado ? 'conectado' : 'indisponivel');
+    indicador('bi-calendar3', `Última mensagem: ${dados.config?.ultima_mensagem_em ? formato(dados.config.ultima_mensagem_em) : 'nenhuma'}`, null);
     if (el('comunicadosRegionais')) el('comunicadosRegionais').textContent = contagens;
     const iniciar = el('comunicadosIniciar');
     iniciar.hidden = Boolean(dados.config?.iniciado_em);
